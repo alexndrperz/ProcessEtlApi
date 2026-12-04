@@ -9,15 +9,18 @@ namespace AnalisisOpiniones.Etl.Worker
     {
         private readonly IEnumerable<IExtractor> _extractores;
         private readonly IEnumerable<IDimensionLoader> _dimensiones;
+        private readonly IEnumerable<IFactLoader> _hechos;
         private readonly WorkerOptions _options;
         private readonly IHostApplicationLifetime _lifetime;
         private readonly ILogger<EtlWorker> _logger;
 
         public EtlWorker(IEnumerable<IExtractor> extractores, IEnumerable<IDimensionLoader> dimensiones,
-            IOptions<WorkerOptions> options, IHostApplicationLifetime lifetime, ILogger<EtlWorker> logger)
+            IEnumerable<IFactLoader> hechos, IOptions<WorkerOptions> options, IHostApplicationLifetime lifetime,
+            ILogger<EtlWorker> logger)
         {
             _extractores = extractores;
             _dimensiones = dimensiones;
+            _hechos = hechos;
             _options = options.Value;
             _lifetime = lifetime;
             _logger = logger;
@@ -28,7 +31,8 @@ namespace AnalisisOpiniones.Etl.Worker
             while (!stoppingToken.IsCancellationRequested)
             {
                 await EjecutarExtraccionAsync(stoppingToken);
-                await EjecutarCargaDimensionesAsync(stoppingToken);
+                var dimensionesCorrectas = await EjecutarCargaDimensionesAsync(stoppingToken);
+                await EjecutarCargaHechosAsync(dimensionesCorrectas, stoppingToken);
 
                 if (_options.IntervaloMinutos <= 0)
                     break;
@@ -88,47 +92,88 @@ namespace AnalisisOpiniones.Etl.Worker
             }
         }
 
-        private async Task EjecutarCargaDimensionesAsync(CancellationToken cancellationToken)
+        private async Task<bool> EjecutarCargaDimensionesAsync(CancellationToken cancellationToken)
         {
             var dimensiones = _dimensiones.ToList();
             if (dimensiones.Count == 0)
             {
                 _logger.LogWarning("La carga de dimensiones está deshabilitada en la configuración.");
-                return;
+                return false;
             }
 
             _logger.LogInformation("Iniciando carga de {Cantidad} dimensiones: {Dimensiones}",
                 dimensiones.Count, string.Join(", ", dimensiones.Select(d => d.Nombre)));
 
             var total = Stopwatch.StartNew();
-            var resultados = await Task.WhenAll(dimensiones.Select(d => CargarDimensionAsync(d, cancellationToken)));
+            var resultados = await Task.WhenAll(dimensiones.Select(d => CargarTablaAsync(d.Nombre, d.CargarAsync, cancellationToken)));
             total.Stop();
 
             var correctas = resultados.OfType<ResultadoCarga>().ToList();
             _logger.LogInformation("Carga de dimensiones finalizada en {Ms} ms: {Ok} correctas, {Error} con error, {Insertadas} filas insertadas y {Actualizadas} actualizadas.",
                 total.ElapsedMilliseconds, correctas.Count, resultados.Length - correctas.Count,
                 correctas.Sum(r => r.Insertadas), correctas.Sum(r => r.Actualizadas));
+
+            return correctas.Count == resultados.Length;
         }
 
-        private async Task<ResultadoCarga?> CargarDimensionAsync(IDimensionLoader dimension, CancellationToken cancellationToken)
+        private async Task EjecutarCargaHechosAsync(bool dimensionesCorrectas, CancellationToken cancellationToken)
+        {
+            var hechos = _hechos.ToList();
+            if (hechos.Count == 0)
+            {
+                _logger.LogWarning("La carga de hechos está deshabilitada en la configuración.");
+                return;
+            }
+
+            // Los hechos dependen de las dimensiones: sin ellas se descartarían opiniones válidas.
+            if (!dimensionesCorrectas)
+            {
+                _logger.LogWarning("Se omite la carga de hechos porque la carga de dimensiones no terminó correctamente.");
+                return;
+            }
+
+            _logger.LogInformation("Iniciando carga de {Cantidad} tablas de hechos: {Hechos}",
+                hechos.Count, string.Join(", ", hechos.Select(h => h.Nombre)));
+
+            var total = Stopwatch.StartNew();
+            var correctas = new List<ResultadoCarga>();
+            foreach (var hecho in hechos)
+            {
+                var resultado = await CargarTablaAsync(hecho.Nombre, hecho.CargarAsync, cancellationToken);
+                if (resultado is null)
+                    break;
+
+                correctas.Add(resultado);
+            }
+            total.Stop();
+
+            _logger.LogInformation("Carga de hechos finalizada en {Ms} ms: {Ok} correctas, {Error} con error, {Insertadas} filas insertadas, {Actualizadas} actualizadas y {Descartadas} descartadas.",
+                total.ElapsedMilliseconds, correctas.Count, hechos.Count - correctas.Count,
+                correctas.Sum(r => r.Insertadas), correctas.Sum(r => r.Actualizadas), correctas.Sum(r => r.Descartadas));
+        }
+
+        private async Task<ResultadoCarga?> CargarTablaAsync(string tabla, Func<CancellationToken, Task<ResultadoCarga>> cargar,
+            CancellationToken cancellationToken)
         {
             var reloj = Stopwatch.StartNew();
             try
             {
-                _logger.LogInformation("{Dimension}: cargando...", dimension.Nombre);
-                var resultado = await dimension.CargarAsync(cancellationToken);
-                _logger.LogInformation("{Dimension}: {Leidas} leídas, {Insertadas} insertadas, {Actualizadas} actualizadas y {SinCambios} sin cambios en {Ms} ms.",
-                    dimension.Nombre, resultado.Leidas, resultado.Insertadas, resultado.Actualizadas, resultado.SinCambios, reloj.ElapsedMilliseconds);
+                _logger.LogInformation("{Tabla}: cargando...", tabla);
+                var resultado = await cargar(cancellationToken);
+
+                _logger.LogInformation("{Tabla}: {Leidas} leídas, {Insertadas} insertadas, {Actualizadas} actualizadas, {Descartadas} descartadas y {SinCambios} sin cambios en {Ms} ms.",
+                    tabla, resultado.Leidas, resultado.Insertadas, resultado.Actualizadas, resultado.Descartadas, resultado.SinCambios, reloj.ElapsedMilliseconds);
+
                 return resultado;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                _logger.LogWarning("{Dimension}: carga cancelada.", dimension.Nombre);
+                _logger.LogWarning("{Tabla}: carga cancelada.", tabla);
                 return null;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "{Dimension}: error durante la carga después de {Ms} ms.", dimension.Nombre, reloj.ElapsedMilliseconds);
+                _logger.LogError(ex, "{Tabla}: error durante la carga después de {Ms} ms.", tabla, reloj.ElapsedMilliseconds);
                 return null;
             }
         }

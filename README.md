@@ -51,3 +51,14 @@ UNION ALL SELECT 'DimCanal', COUNT(*) FROM dbo.DimCanal
 UNION ALL SELECT 'DimClasificacion', COUNT(*) FROM dbo.DimClasificacion
 UNION ALL SELECT 'DimFecha', COUNT(*) FROM dbo.DimFecha;
 ```
+
+### 6. Verificar los hechos
+
+```sql
+USE DataWarehouse;
+
+SELECT 'FactOpiniones' AS Tabla, COUNT(*) AS Filas FROM dbo.FactOpiniones
+UNION ALL SELECT 'FactResumenMensual', COUNT(*) FROM dbo.FactResumenMensual;
+```
+
+Las tablas de hechos se cargan con los procedimientos `usp_CargarFactOpiniones` y `usp_CargarFactResumenMensual` (`Database/06_Procedimientos_Hechos.sql`). Solo se cargan las opiniones nuevas o modificadas cuyas claves existen en las dimensiones; las demás se reportan como descartadas.

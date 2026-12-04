@@ -14,6 +14,9 @@ namespace AnalisisOpiniones.Etl.Infrastructure.Comun
             return EspaciosRepetidos().Replace(valor.Trim(), " ");
         }
 
+        public static string? Opcional(string? valor) =>
+            string.IsNullOrWhiteSpace(valor) ? null : Texto(valor);
+
         public static string Email(string? valor) =>
             string.IsNullOrWhiteSpace(valor) ? SinDato : valor.Trim().ToLowerInvariant();
 

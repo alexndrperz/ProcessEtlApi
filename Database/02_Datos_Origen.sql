@@ -1156,3 +1156,12 @@ BEGIN
         (97, 33, 10, 3, 49, '2025-07-15', N'Entrega correcta, sin comentarios adicionales');
 END
 GO
+
+-- Canal de las reseñas web, que no traen canal propio
+IF NOT EXISTS (SELECT 1 FROM dbo.Canales WHERE Nombre = N'Web')
+BEGIN
+    SET IDENTITY_INSERT dbo.[Canales] ON;
+    INSERT INTO dbo.[Canales] ([IdCanal], [Nombre]) VALUES (5, N'Web');
+    SET IDENTITY_INSERT dbo.[Canales] OFF;
+END
+GO

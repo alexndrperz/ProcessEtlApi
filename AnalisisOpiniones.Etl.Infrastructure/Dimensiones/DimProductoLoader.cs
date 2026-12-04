@@ -10,7 +10,7 @@ namespace AnalisisOpiniones.Etl.Infrastructure.Dimensiones
 {
     public class DimProductoLoader : DimensionLoaderBase<DimProducto>
     {
-        public DimProductoLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDimensionWriter writer)
+        public DimProductoLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDataWarehouseWriter writer)
             : base(configuration, options, writer)
         {
         }

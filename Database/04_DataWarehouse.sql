@@ -6,6 +6,9 @@ GO
 
 USE [DataWarehouse]
 GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 IF OBJECT_ID(N'dbo.DimCliente', N'U') IS NULL
 CREATE TABLE [dbo].[DimCliente](
@@ -76,47 +79,51 @@ CREATE TABLE [dbo].[DimFecha](
 );
 GO
 
-IF NOT EXISTS (SELECT 1 FROM dbo.DimCliente WHERE ClienteKey = -1)
-BEGIN
-    SET IDENTITY_INSERT dbo.DimCliente ON;
-    INSERT INTO dbo.DimCliente (ClienteKey, IdCliente, Nombre, Email) VALUES (-1, -1, N'Desconocido', N'Desconocido');
-    SET IDENTITY_INSERT dbo.DimCliente OFF;
-END
+IF OBJECT_ID(N'dbo.FactOpiniones', N'U') IS NULL
+CREATE TABLE [dbo].[FactOpiniones](
+    [OpinionKey]       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT [PK_FactOpiniones] PRIMARY KEY,
+    [TablaOrigen]      NVARCHAR(20)  NOT NULL,
+    [IdOrigen]         INT           NOT NULL,
+    [FechaKey]         INT           NOT NULL CONSTRAINT [FK_FactOpiniones_DimFecha] REFERENCES [dbo].[DimFecha]([FechaKey]),
+    [ClienteKey]       INT           NOT NULL CONSTRAINT [FK_FactOpiniones_DimCliente] REFERENCES [dbo].[DimCliente]([ClienteKey]),
+    [ProductoKey]      INT           NOT NULL CONSTRAINT [FK_FactOpiniones_DimProducto] REFERENCES [dbo].[DimProducto]([ProductoKey]),
+    [CanalKey]         INT           NOT NULL CONSTRAINT [FK_FactOpiniones_DimCanal] REFERENCES [dbo].[DimCanal]([CanalKey]),
+    [ClasificacionKey] INT           NOT NULL CONSTRAINT [FK_FactOpiniones_DimClasificacion] REFERENCES [dbo].[DimClasificacion]([ClasificacionKey]),
+    [FuenteKey]        INT           NOT NULL CONSTRAINT [FK_FactOpiniones_DimFuente] REFERENCES [dbo].[DimFuente]([FuenteKey]),
+    [Puntaje]          DECIMAL(3,1)  NULL,
+    CONSTRAINT [AK_FactOpiniones_Origen] UNIQUE ([TablaOrigen], [IdOrigen]),
+    CONSTRAINT [CK_FactOpiniones_TablaOrigen] CHECK ([TablaOrigen] IN (N'Surveys', N'WebReview', N'SocialComments')),
+    CONSTRAINT [CK_FactOpiniones_Puntaje] CHECK ([Puntaje] IS NULL OR [Puntaje] BETWEEN 1 AND 5)
+);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM dbo.DimProducto WHERE ProductoKey = -1)
-BEGIN
-    SET IDENTITY_INSERT dbo.DimProducto ON;
-    INSERT INTO dbo.DimProducto (ProductoKey, IdProducto, Nombre, Categoria) VALUES (-1, -1, N'Desconocido', N'Desconocido');
-    SET IDENTITY_INSERT dbo.DimProducto OFF;
-END
+IF OBJECT_ID(N'dbo.FactResumenMensual', N'U') IS NULL
+CREATE TABLE [dbo].[FactResumenMensual](
+    [ResumenKey]          BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT [PK_FactResumenMensual] PRIMARY KEY,
+    [FechaKey]            INT            NOT NULL CONSTRAINT [FK_FactResumenMensual_DimFecha] REFERENCES [dbo].[DimFecha]([FechaKey]),
+    [ProductoKey]         INT            NOT NULL CONSTRAINT [FK_FactResumenMensual_DimProducto] REFERENCES [dbo].[DimProducto]([ProductoKey]),
+    [CanalKey]            INT            NOT NULL CONSTRAINT [FK_FactResumenMensual_DimCanal] REFERENCES [dbo].[DimCanal]([CanalKey]),
+    [TotalOpiniones]      INT            NOT NULL,
+    [Positivas]           INT            NOT NULL,
+    [Neutras]             INT            NOT NULL,
+    [Negativas]           INT            NOT NULL,
+    [OpinionesConPuntaje] INT            NOT NULL,
+    [SumaPuntaje]         DECIMAL(12,1)  NOT NULL,
+    CONSTRAINT [AK_FactResumenMensual_FechaProductoCanal] UNIQUE ([FechaKey], [ProductoKey], [CanalKey]),
+    CONSTRAINT [CK_FactResumenMensual_Total] CHECK ([TotalOpiniones] > 0 AND [TotalOpiniones] = [Positivas] + [Neutras] + [Negativas]),
+    CONSTRAINT [CK_FactResumenMensual_ConPuntaje] CHECK ([OpinionesConPuntaje] BETWEEN 0 AND [TotalOpiniones]),
+    CONSTRAINT [CK_FactResumenMensual_SumaPuntaje] CHECK ([SumaPuntaje] BETWEEN [OpinionesConPuntaje] AND 5 * [OpinionesConPuntaje])
+);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM dbo.DimFuente WHERE FuenteKey = -1)
-BEGIN
-    SET IDENTITY_INSERT dbo.DimFuente ON;
-    INSERT INTO dbo.DimFuente (FuenteKey, IdFuente, TipoFuente) VALUES (-1, -1, N'Desconocido');
-    SET IDENTITY_INSERT dbo.DimFuente OFF;
-END
-GO
-
-IF NOT EXISTS (SELECT 1 FROM dbo.DimCanal WHERE CanalKey = -1)
-BEGIN
-    SET IDENTITY_INSERT dbo.DimCanal ON;
-    INSERT INTO dbo.DimCanal (CanalKey, IdCanal, Nombre) VALUES (-1, -1, N'Desconocido');
-    SET IDENTITY_INSERT dbo.DimCanal OFF;
-END
-GO
-
-IF NOT EXISTS (SELECT 1 FROM dbo.DimClasificacion WHERE ClasificacionKey = -1)
-BEGIN
-    SET IDENTITY_INSERT dbo.DimClasificacion ON;
-    INSERT INTO dbo.DimClasificacion (ClasificacionKey, IdClasificacion, Nombre) VALUES (-1, -1, N'Desconocido');
-    SET IDENTITY_INSERT dbo.DimClasificacion OFF;
-END
-GO
-
-IF NOT EXISTS (SELECT 1 FROM dbo.DimFecha WHERE FechaKey = -1)
-    INSERT INTO dbo.DimFecha (FechaKey, Fecha, Anio, Trimestre, Mes, NombreMes, Dia, DiaSemana, NombreDia, EsFinDeSemana)
-    VALUES (-1, '19000101', 1900, 1, 1, N'Desconocido', 1, 1, N'Desconocido', 0);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FactOpiniones_FechaKey')
+    CREATE INDEX [IX_FactOpiniones_FechaKey] ON [dbo].[FactOpiniones] ([FechaKey]) INCLUDE ([Puntaje], [ClasificacionKey]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FactOpiniones_ProductoKey')
+    CREATE INDEX [IX_FactOpiniones_ProductoKey] ON [dbo].[FactOpiniones] ([ProductoKey]) INCLUDE ([Puntaje], [ClasificacionKey]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FactOpiniones_ClienteKey')
+    CREATE INDEX [IX_FactOpiniones_ClienteKey] ON [dbo].[FactOpiniones] ([ClienteKey]) INCLUDE ([Puntaje]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FactOpiniones_CanalKey')
+    CREATE INDEX [IX_FactOpiniones_CanalKey] ON [dbo].[FactOpiniones] ([CanalKey]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FactResumenMensual_ProductoKey')
+    CREATE INDEX [IX_FactResumenMensual_ProductoKey] ON [dbo].[FactResumenMensual] ([ProductoKey]) INCLUDE ([TotalOpiniones], [Positivas]);
 GO

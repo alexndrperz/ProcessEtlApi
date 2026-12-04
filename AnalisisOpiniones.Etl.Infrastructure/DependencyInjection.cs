@@ -3,6 +3,7 @@ using AnalisisOpiniones.Etl.Core.Interfaces;
 using AnalisisOpiniones.Etl.Infrastructure.DataWarehouse;
 using AnalisisOpiniones.Etl.Infrastructure.Dimensiones;
 using AnalisisOpiniones.Etl.Infrastructure.Extractors;
+using AnalisisOpiniones.Etl.Infrastructure.Hechos;
 using AnalisisOpiniones.Etl.Infrastructure.Options;
 using AnalisisOpiniones.Etl.Infrastructure.Repositories;
 using AnalisisOpiniones.Etl.Infrastructure.Staging;
@@ -64,6 +65,19 @@ namespace AnalisisOpiniones.Etl.Infrastructure
             services.AddSingleton<IDimensionLoader, DimCanalLoader>();
             services.AddSingleton<IDimensionLoader, DimClasificacionLoader>();
             services.AddSingleton<IDimensionLoader, DimFechaLoader>();
+
+            return services;
+        }
+
+        public static IServiceCollection AddCargaHechos(this IServiceCollection services, IConfiguration configuration)
+        {
+            var carga = configuration.GetSection(CargaOptions.Seccion).Get<CargaOptions>() ?? new CargaOptions();
+            if (!carga.Habilitado)
+                return services;
+
+            // Se cargan en este orden: el resumen mensual se calcula a partir de FactOpiniones.
+            services.AddSingleton<IFactLoader, FactOpinionesLoader>();
+            services.AddSingleton<IFactLoader, FactResumenMensualLoader>();
 
             return services;
         }

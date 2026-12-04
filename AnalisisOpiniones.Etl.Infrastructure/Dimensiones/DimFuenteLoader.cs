@@ -10,7 +10,7 @@ namespace AnalisisOpiniones.Etl.Infrastructure.Dimensiones
 {
     public class DimFuenteLoader : DimensionLoaderBase<DimFuente>
     {
-        public DimFuenteLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDimensionWriter writer)
+        public DimFuenteLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDataWarehouseWriter writer)
             : base(configuration, options, writer)
         {
         }

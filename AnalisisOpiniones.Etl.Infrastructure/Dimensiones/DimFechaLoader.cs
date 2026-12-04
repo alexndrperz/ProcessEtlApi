@@ -23,9 +23,9 @@ namespace AnalisisOpiniones.Etl.Infrastructure.Dimensiones
 
         private readonly string _connectionString;
         private readonly CargaOptions _options;
-        private readonly IDimensionWriter _writer;
+        private readonly IDataWarehouseWriter _writer;
 
-        public DimFechaLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDimensionWriter writer)
+        public DimFechaLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDataWarehouseWriter writer)
         {
             _connectionString = configuration.GetConnectionString("Staging")
                 ?? throw new InvalidOperationException("Falta la cadena de conexión 'Staging'.");

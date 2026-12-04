@@ -10,7 +10,7 @@ namespace AnalisisOpiniones.Etl.Infrastructure.Dimensiones
 {
     public class DimClasificacionLoader : DimensionLoaderBase<DimClasificacion>
     {
-        public DimClasificacionLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDimensionWriter writer)
+        public DimClasificacionLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDataWarehouseWriter writer)
             : base(configuration, options, writer)
         {
         }

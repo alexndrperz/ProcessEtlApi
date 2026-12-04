@@ -10,7 +10,7 @@ namespace AnalisisOpiniones.Etl.Infrastructure.Dimensiones
 {
     public class DimCanalLoader : DimensionLoaderBase<DimCanal>
     {
-        public DimCanalLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDimensionWriter writer)
+        public DimCanalLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDataWarehouseWriter writer)
             : base(configuration, options, writer)
         {
         }

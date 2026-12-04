@@ -57,7 +57,7 @@ namespace AnalisisOpiniones.Etl.Infrastructure
             if (!carga.Habilitado)
                 return services;
 
-            services.AddSingleton<IDimensionWriter, SqlDimensionWriter>();
+            services.AddSingleton<IDataWarehouseWriter, SqlDataWarehouseWriter>();
             services.AddSingleton<IDimensionLoader, DimClienteLoader>();
             services.AddSingleton<IDimensionLoader, DimProductoLoader>();
             services.AddSingleton<IDimensionLoader, DimFuenteLoader>();

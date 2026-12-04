@@ -10,7 +10,7 @@ namespace AnalisisOpiniones.Etl.Infrastructure.Dimensiones
 {
     public class DimClienteLoader : DimensionLoaderBase<DimCliente>
     {
-        public DimClienteLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDimensionWriter writer)
+        public DimClienteLoader(IConfiguration configuration, IOptions<CargaOptions> options, IDataWarehouseWriter writer)
             : base(configuration, options, writer)
         {
         }

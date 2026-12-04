@@ -9,12 +9,12 @@ using Microsoft.Extensions.Options;
 
 namespace AnalisisOpiniones.Etl.Infrastructure.DataWarehouse
 {
-    public class SqlDimensionWriter : IDimensionWriter
+    public class SqlDataWarehouseWriter : IDataWarehouseWriter
     {
         private readonly string _connectionString;
         private readonly CargaOptions _options;
 
-        public SqlDimensionWriter(IConfiguration configuration, IOptions<CargaOptions> options)
+        public SqlDataWarehouseWriter(IConfiguration configuration, IOptions<CargaOptions> options)
         {
             _connectionString = configuration.GetConnectionString("DataWarehouse")
                 ?? throw new InvalidOperationException("Falta la cadena de conexión 'DataWarehouse'.");
@@ -58,7 +58,11 @@ namespace AnalisisOpiniones.Etl.Infrastructure.DataWarehouse
             if (!await reader.ReadAsync(cancellationToken))
                 return new ResultadoCarga(0, 0, 0);
 
-            return new ResultadoCarga(0, reader.GetInt32(0), reader.GetInt32(1));
+            var valores = Enumerable.Range(0, reader.FieldCount)
+                .ToDictionary(reader.GetName, reader.GetInt32, StringComparer.OrdinalIgnoreCase);
+            int Valor(string columna) => valores.GetValueOrDefault(columna);
+
+            return new ResultadoCarga(Valor("Leidas"), Valor("Insertadas"), Valor("Actualizadas"), Valor("Descartadas"));
         }
     }
 }
